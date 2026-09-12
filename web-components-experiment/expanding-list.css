@@ -9,3 +9,7 @@ expanding-list li.open>ul {
 expanding-list li:has(> ul) {
     cursor: pointer;
 }
+
+expanding-list li:not(:has(> ul)) {
+    cursor: default;
+}
