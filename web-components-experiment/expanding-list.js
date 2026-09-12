@@ -9,7 +9,7 @@ class ExpandingList extends HTMLElement {
 
       if (childList) {
         item.addEventListener("click", (event) => {
-          event.stopPropagation();
+          if (event.target !== item) return;
           item.classList.toggle("open");
         });
       }
