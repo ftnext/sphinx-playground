@@ -2,7 +2,13 @@ class ExpandingList extends HTMLElement {
   constructor() {
     super();
 
-    console.log("expanding-list created");
+    const items = this.querySelectorAll("li");
+
+    for (const item of items) {
+      item.addEventListener("click", () => {
+        console.log(`${item.textContent} clicked`);
+      });
+    }
   }
 }
 
