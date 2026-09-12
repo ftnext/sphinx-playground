@@ -5,9 +5,14 @@ class ExpandingList extends HTMLElement {
     const items = this.querySelectorAll("li");
 
     for (const item of items) {
-      item.addEventListener("click", () => {
-        console.log(`${item.textContent} clicked`);
-      });
+      const childList = item.querySelector(":scope > ul");
+
+      if (childList) {
+        item.addEventListener("click", (event) => {
+          event.stopPropagation();
+          item.classList.toggle("open");
+        });
+      }
     }
   }
 }

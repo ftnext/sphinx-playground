@@ -1,0 +1,11 @@
+expanding-list ul ul {
+    display: none;
+}
+
+expanding-list li.open>ul {
+    display: block;
+}
+
+expanding-list li:has(> ul) {
+    cursor: pointer;
+}
