@@ -4,10 +4,10 @@ A local proof of concept for writing Sphinx extensions with [PyO3](https://pyo3.
 
 ## Build and test
 
-With Rust and Python 3.10 or newer installed, using uv from the project root:
+With Rust and uv installed, run the following from the project root. This example uses CPython 3.15 explicitly so uv does not select a different interpreter. CPython 3.10 also works.
 
 ```sh
-uv venv
+uv venv --python 3.15
 source .venv/bin/activate
 uv pip install 'maturin>=1.8,<2'
 maturin develop --extras test
