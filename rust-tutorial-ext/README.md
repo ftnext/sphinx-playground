@@ -16,7 +16,24 @@ sphinx-build -W -b html -D todo_include_todos=0 example_docs build/disabled
 pytest
 ```
 
-## What goes where
+## Load the Rust implementation directly
+
+The example's `conf.py` uses the Python adapters by default. After `maturin develop`, run the same example with all three directives (`helloworld`, `todo`, `todolist`) implemented in Rust.
+
+```sh
+sphinx-build -W -j 2 -b html -D extensions=sphinx_rust_tutorial._core \
+  -D todo_include_todos=1 example_docs build/native
+```
+
+To select this implementation in `conf.py`, use `extensions = ["sphinx_rust_tutorial._core"]`. Loading it alongside the adapters would register the directives twice.
+
+The compiled module exports its own `setup(app)`. [src/native.rs](src/native.rs) uses Python's `type()` to create real Docutils node classes and `SphinxDirective` subclasses. `functools.partialmethod` passes the directive instance to the Rust callback so it can access `self.env`, `self.lineno`, and `self.parse_content_to_nodes()`. The node classes live on the module from import time so pickle can find them again in a fresh process.
+
+This removes both handwritten Python adapters. A Python runtime, Sphinx and Docutils are still required. Sphinx dispatches the events, parses directive bodies with Docutils, translates messages and renders the nodes. The Rust callbacks call these APIs through PyO3.
+
+The build tests run both implementations, including a parallel read and a cached rebuild after removing a todo. They also compare the generated HTML, text and LaTeX files byte for byte with the Python adapters absent from the native test package.
+
+## Shared core and Python adapters
 
 - **Rust (`src/lib.rs`):** Greeting, todo ID and backlink formatting, and all mutations and ordering for the document-keyed todo store. The backlink description takes the translated template from Sphinx and applies its Python percent-formatting protocol through PyO3.
 - **Python (`python/sphinx_rust_tutorial/`):** Sphinx registration and events, docutils subclasses, RST content parsing, translation lookup, and construction/rendering of doctree nodes and links. The builder supplies the relative URL; Rust adds the anchor.

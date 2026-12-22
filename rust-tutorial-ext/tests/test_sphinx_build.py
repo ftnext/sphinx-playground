@@ -1,19 +1,29 @@
 import shutil
 import subprocess
 import sys
+from functools import partial
 from pathlib import Path
 
 import pytest
 
+from sphinx_rust_tutorial import _core
+
 EXAMPLE_DOCS = Path(__file__).resolve().parents[1] / "example_docs"
 
 
-def build_html(source, output, *flags):
+def build(source, output, *flags, builder="html", native=False):
+    extensions = ("-D", "extensions=sphinx_rust_tutorial._core") if native else ()
     return subprocess.run(
-        [sys.executable, "-m", "sphinx", "-W", "-b", "html", *flags, str(source), str(output)],
+        [sys.executable, "-m", "sphinx", "-W", "-b", builder, *extensions, *flags, source, output],
+        check=False,
         capture_output=True,
         text=True,
     )
+
+
+@pytest.fixture(params=[False, True], ids=["adapters", "native"])
+def build_html(request):
+    return partial(build, native=request.param)
 
 
 def assert_success(result):
@@ -21,7 +31,7 @@ def assert_success(result):
 
 
 @pytest.mark.parametrize("enabled", [True, False])
-def test_example_with_todos_enabled_or_disabled(tmp_path, enabled):
+def test_example_with_todos_enabled_or_disabled(tmp_path, build_html, enabled):
     flags = ("-D", f"todo_include_todos={int(enabled)}")
     assert_success(build_html(EXAMPLE_DOCS, tmp_path, *flags))
 
@@ -38,7 +48,7 @@ def test_example_with_todos_enabled_or_disabled(tmp_path, enabled):
     assert index.count('class="admonition-title">Todo</p>') == (2 if enabled else 0)
 
 
-def test_empty_todolist(tmp_path):
+def test_empty_todolist(tmp_path, build_html):
     source = tmp_path / "src"
     source.mkdir()
     shutil.copy(EXAMPLE_DOCS / "conf.py", source)
@@ -53,7 +63,7 @@ def test_empty_todolist(tmp_path):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Sphinx parallel reading requires fork")
-def test_parallel_merge_and_cached_environment_purge(tmp_path):
+def test_parallel_merge_and_cached_environment_purge(tmp_path, build_html):
     source = tmp_path / "src"
     shutil.copytree(EXAMPLE_DOCS, source)
     output = tmp_path / "html"
@@ -74,7 +84,7 @@ def test_parallel_merge_and_cached_environment_purge(tmp_path):
     assert 'href="guides/release.html#todo-0"' in index
 
 
-def test_helloworld_rejects_unexpected_content(tmp_path):
+def test_helloworld_rejects_unexpected_content(tmp_path, build_html):
     source = tmp_path / "src"
     source.mkdir()
     shutil.copy(EXAMPLE_DOCS / "conf.py", source)
@@ -84,3 +94,39 @@ def test_helloworld_rejects_unexpected_content(tmp_path):
     assert result.returncode != 0
     assert 'Error in "helloworld" directive' in result.stderr
     assert "no content permitted" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "builder, suffix", [("html", ".html"), ("text", ".txt"), ("latex", ".tex")]
+)
+def test_native_matches_adapters(tmp_path, monkeypatch, builder, suffix):
+    source = tmp_path / "src"
+    shutil.copytree(EXAMPLE_DOCS, source)
+    # Exercise same-page links, more than one todo per page, and repeated summaries.
+    with (source / "index.rst").open("a", encoding="utf-8") as index:
+        index.write(
+            "\n.. todo::\n\n   Check **this page**.\n"
+            "\n.. todo::\n\n   .. note:: 整理する\n"
+            "\n.. todolist::\n"
+        )
+
+    flags = ("-D", "todo_include_todos=1", "-D", "language=ja")
+    expected = tmp_path / "adapters"
+    actual = tmp_path / "native"
+    assert_success(build(source, expected, *flags, builder=builder))
+
+    # Shadow the installed package with just the compiled module and an empty
+    # package marker. Importing either Python adapter would now fail.
+    package = tmp_path / "sphinx_rust_tutorial"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    shutil.copy(_core.__file__, package)
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    assert_success(build(source, actual, *flags, builder=builder, native=True))
+
+    def rendered_files(directory):
+        return {p.relative_to(directory): p.read_bytes() for p in directory.rglob(f"*{suffix}")}
+
+    files = rendered_files(expected)
+    assert files
+    assert rendered_files(actual) == files

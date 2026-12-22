@@ -1,6 +1,8 @@
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyString};
 
+mod native;
+
 type Todo = (usize, String, Py<PyAny>);
 type Entry = (String, usize, String, Py<PyAny>);
 
@@ -101,5 +103,5 @@ fn _core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(purge_doc, module)?)?;
     module.add_function(wrap_pyfunction!(merge_info, module)?)?;
     module.add_function(wrap_pyfunction!(list_entries, module)?)?;
-    Ok(())
+    native::register(module)
 }
