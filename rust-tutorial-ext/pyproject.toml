@@ -1,0 +1,19 @@
+[build-system]
+requires = ["maturin>=1.8,<2"]
+build-backend = "maturin"
+
+[project]
+name = "sphinx-rust-tutorial"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["sphinx>=8.1,<9"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<9"]
+
+[tool.maturin]
+module-name = "sphinx_rust_tutorial._core"
+python-source = "python"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
